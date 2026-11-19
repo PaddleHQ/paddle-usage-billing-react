@@ -1,0 +1,8 @@
+# @paddle/usage-billing-js isn't on npm yet, so use the clone next to this repo. Overrides aren't
+# published: the package still declares ^0.1.0. Remove this once that version is on npm.
+overrides:
+  "@paddle/usage-billing-js": "link:../paddle-usage-billing-js"
+
+allowBuilds:
+  # Ships its platform binary as an optional dependency; its postinstall only checks for it.
+  esbuild: false

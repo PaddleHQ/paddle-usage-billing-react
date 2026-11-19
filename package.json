@@ -1,0 +1,70 @@
+{
+  "name": "@paddle/usage-billing-react",
+  "version": "0.1.0",
+  "description": "React bindings for Paddle usage-based billing: provider, wallet hooks and embed components",
+  "keywords": [
+    "Paddle",
+    "usage-based billing",
+    "React",
+    "UBB"
+  ],
+  "author": {
+		"name": "paddle.com",
+		"email": "developer-experience@paddle.com"
+	},
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/PaddleHQ-Playground/paddle-usage-billing-react#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PaddleHQ-Playground/paddle-usage-billing-react.git"
+  },
+  "bugs": "https://github.com/PaddleHQ-Playground/paddle-usage-billing-react/issues",
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@paddle/usage-billing-js": "^0.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jsdom": "^26.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "typescript": "^5",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^3.2.7"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}
