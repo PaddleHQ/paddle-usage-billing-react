@@ -1,35 +1,86 @@
 # @paddle/usage-billing-react
 
-React bindings for Paddle usage-based billing, built on [`@paddle/usage-billing-js`](../usage-billing-js/README.md). The embed components are thin wrappers around the core package's `mountEmbed` and `openEmbedDialog`.
+React bindings for Paddle usage-based billing, built on [`@paddle/usage-billing-js`](https://github.com/PaddleHQ-Playground/paddle-usage-billing-js#readme). The embed components are thin wrappers around the core package's `mountEmbed` and `openEmbedDialog`.
+
+## Install
+
+```sh
+pnpm add @paddle/usage-billing-react
+```
+
+`@paddle/usage-billing-js` comes with it as a dependency. `react` 18 or later is a peer dependency.
+
+## Usage
+
+Wrap your app in `PaddleUBBProvider`, then put `PaddleWallet` around anything that shows balances:
+
+```tsx
+import { PaddleUBBProvider, PaddleWallet, usePaddleUBB, useWallet } from "@paddle/usage-billing-react";
+
+// Module scope, so the provider gets the same object on every render.
+const embed = {
+  environment: "sandbox",
+  // Your backend creates the token with the Paddle API and returns { customerAuthToken, expiresIn }.
+  getCustomerAuthToken: () => fetch("/api/paddle-ubb/customer-auth-token").then((res) => res.json()),
+} as const;
+
+export function App() {
+  return (
+    <PaddleUBBProvider embed={embed}>
+      <PaddleWallet>
+        <Balances />
+      </PaddleWallet>
+    </PaddleUBBProvider>
+  );
+}
+
+function Balances() {
+  const { balances, status } = useWallet();
+  const { openEmbed, embedStatus } = usePaddleUBB();
+
+  if (status === "loading") return <p>Loading…</p>;
+
+  return (
+    <>
+      <ul>
+        {balances.map((b) => (
+          <li key={b.id}>
+            {b.unit?.name}: {b.balance.remaining.total} left
+          </li>
+        ))}
+      </ul>
+      <button aria-disabled={embedStatus === "authorizing" || embedStatus === "loading"} onClick={() => openEmbed("top-up")}>
+        Top up
+      </button>
+    </>
+  );
+}
+```
+
+The wallet reads balances from your own wallet route (`/api/paddle-ubb/wallet` by default), never from Paddle directly. See [your wallet route](https://github.com/PaddleHQ-Playground/paddle-usage-billing-js#your-wallet-route) in the core package for what it returns.
+
+## API
 
 | Export | What it does |
 | --- | --- |
-| `PaddleUBBProvider` | Provides the wallet client, the embed settings (`embed={{ environment, getCustomerAuthToken }}`, plus optional `theme`, `readyTimeoutMs`, `onError` and `_baseUrl` for local development), `openEmbed(view)` and `invalidate()`. When the embed opens or mounts, it calls your `getCustomerAuthToken`, which fetches `{ customerAuthToken, expiresIn }` from your backend (`expiresIn` in seconds, as in OAuth's `expires_in`), and passes both tokens in the iframe URL's hash. It keeps the token in memory and reuses it until less than 5 minutes are left. The dialog stays hidden until the embed has loaded; `embedStatus` (`closed`, `authorizing`, `loading`, `open`, `error`) and `embedView` let you show a spinner on the button that opened it, or your own placeholder, until it's `open`. If it fails before opening, the status is `error` and `embedError` says why. Mark the pending button `aria-disabled` rather than `disabled`, so it keeps focus and the dialog returns focus to it when it closes. |
+| `PaddleUBBProvider`, `usePaddleUBB` | Provides the wallet client, the embed settings (`embed={{ environment, getCustomerAuthToken }}`, plus optional `theme`, `readyTimeoutMs`, `onError` and `_baseUrl` for local development), `openEmbed(view)` and `invalidate()`. When the embed opens or mounts, it calls your `getCustomerAuthToken`, which fetches `{ customerAuthToken, expiresIn }` from your backend (`expiresIn` in seconds, as in OAuth's `expires_in`), and passes both tokens in the iframe URL's hash. It keeps the token in memory and reuses it until less than 5 minutes are left. The dialog stays hidden until the embed has loaded; `embedStatus` (`closed`, `authorizing`, `loading`, `open`, `error`) and `embedView` let you show a spinner on the button that opened it, or your own placeholder, until it's `open`. If it fails before opening, the status is `error` and `embedError` says why. Mark the pending button `aria-disabled` rather than `disabled`, so it keeps focus and the dialog returns focus to it when it closes. |
 | `PaddleWallet`, `useWallet`, `useUsageBalance`, `withPaddleWallet` | Loads the customer's balances once and shares them, along with the current usage notification and dismissal state. |
 | `PaddleEmbedFrame` | An embed page in the page rather than a dialog, e.g. `<PaddleEmbedFrame page="invoices" />` or `<PaddleEmbedFrame page="billing" view="top-up" />`. It stays invisible until the embed is ready, holding `initialHeight` so nothing shifts. `fallback` shows in that space while it loads (a skeleton, say) and `renderError(error)` if it fails first; `onReady` and `onError` report both. |
 | `useUBBRequest` | The generic data hook behind the wallet. |
 
 The UI components (usage credits card, usage notification) aren't in this package. They ship as paddle-ui shadcn registry items.
 
-`react` 18 or later is a peer dependency.
-
 ## Development
 
-`@paddle/usage-billing-js` isn't on npm yet, so `pnpm-workspace.yaml` links it from a clone next to this repo. Clone and build it first:
-
 ```sh
-git clone https://github.com/PaddleHQ-Playground/paddle-usage-billing-js.git ../paddle-usage-billing-js
-(cd ../paddle-usage-billing-js && pnpm install && pnpm build)
 pnpm install
 pnpm build       # or pnpm watch
 pnpm test        # Vitest with jsdom and React Testing Library; pnpm test:watch while developing
 pnpm lint        # including React's rules of hooks
-pnpm typecheck   # checks against the core package's source
+pnpm typecheck
 ```
 
 Tests sit next to the code as `src/*.test.tsx`, with shared helpers in `test/`, and are left out of `dist`. They mock the core package's `openEmbedDialog` and `mountEmbed`, which have their own tests there.
-
-The published `package.json` asks for `@paddle/usage-billing-js@^0.1.0`; the link is a local override and isn't published. Remove it from `pnpm-workspace.yaml` once that version is on npm.
 
 ## CI and releases
 
@@ -41,4 +92,10 @@ The published `package.json` asks for `@paddle/usage-billing-js@^0.1.0`; the lin
 
 `feat:` bumps the minor version, `fix:` the patch, and `feat!:` or a `BREAKING CHANGE` footer the minor while the version is `0.x`.
 
-Until `@paddle/usage-billing-js` is on npm, every workflow checks it out and builds it next to this repo, where `pnpm-workspace.yaml` links it. If that repo is private, set a `USAGE_BILLING_JS_READ_TOKEN` secret that can read it. Publish it before publishing this package, which depends on it from npm.
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md) rather than opening an issue.
+
+## License
+
+[Apache-2.0](LICENSE)
