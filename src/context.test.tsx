@@ -94,6 +94,41 @@ describe("openEmbed", () => {
   });
 });
 
+describe("a new embed object", () => {
+  it("keeps the open dialog, calls the newest callbacks, and sends a theme change", async () => {
+    const client = fakeClient(async () => wallet());
+    const embed = (mode: "light" | "dark", onError = vi.fn()): PaddleUBBEmbedOptions => ({
+      _baseUrl: "https://embed.example",
+      getCustomerAuthToken: async () => ({ customerAuthToken: "pca_1", expiresIn: 1800 }),
+      theme: { mode },
+      onError,
+    });
+    const { rerender } = render(
+      <PaddleUBBProvider client={client} embed={embed("light")}>
+        <Probe />
+      </PaddleUBBProvider>,
+    );
+    act(() => latest.openEmbed());
+    await waitFor(() => expect(openDialog).toHaveBeenCalledOnce());
+    const dialog = openDialog.mock.results[0].value as { send: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn> };
+    act(() => lastDialog().onReady!());
+    expect(dialog.send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "paddle:theme", payload: { mode: "light" } }));
+
+    const newestOnError = vi.fn();
+    rerender(
+      <PaddleUBBProvider client={client} embed={embed("dark", newestOnError)}>
+        <Probe />
+      </PaddleUBBProvider>,
+    );
+    expect(dialog.send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "paddle:theme", payload: { mode: "dark" } }));
+    act(() => lastDialog().onError!({ code: "gateway_error", message: "No" }));
+    expect(newestOnError).toHaveBeenCalledOnce();
+    expect(openDialog).toHaveBeenCalledOnce();
+    expect(dialog.destroy).not.toHaveBeenCalled();
+    expect(screen.getByText("open billing")).toBeTruthy();
+  });
+});
+
 describe("the customer auth token", () => {
   async function openAndClose() {
     act(() => latest.openEmbed());
