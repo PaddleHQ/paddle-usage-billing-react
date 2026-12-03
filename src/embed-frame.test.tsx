@@ -6,9 +6,10 @@ import { PaddleEmbedFrame, type PaddleEmbedFrameProps } from "./embed-frame.tsx"
 import { fakeClient, wallet } from "../test/utils.tsx";
 
 const destroy = vi.fn();
+const send = vi.fn();
 vi.mock("@paddle/usage-billing-js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@paddle/usage-billing-js")>()),
-  mountEmbed: vi.fn(() => ({ iframe: document.createElement("iframe"), send: vi.fn(), destroy })),
+  mountEmbed: vi.fn(() => ({ iframe: document.createElement("iframe"), send, destroy })),
 }));
 
 const mount = vi.mocked(mountEmbed);
@@ -35,6 +36,7 @@ function renderFrame(props: Partial<PaddleEmbedFrameProps> = {}, getCustomerAuth
 beforeEach(() => {
   mount.mockClear();
   destroy.mockClear();
+  send.mockClear();
 });
 
 describe("PaddleEmbedFrame", () => {
@@ -76,6 +78,43 @@ describe("PaddleEmbedFrame", () => {
     act(() => lastMount().onError!({ code: "gateway_error", message: "No" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(onError).toHaveBeenCalledWith({ code: "gateway_error", message: "No" });
+  });
+
+  it("holds initialHeight before the iframe exists, and lets it go once ready", async () => {
+    const { container } = renderFrame({ initialHeight: 400 });
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.style.minHeight).toBe("400px");
+    await waitFor(() => expect(mount).toHaveBeenCalled());
+    act(() => lastMount().onReady!());
+    expect(wrapper.style.minHeight).toBe("");
+  });
+
+  it("holds initialHeight for renderError when the token fails", async () => {
+    const { container } = renderFrame({ initialHeight: 400 }, async () => {
+      throw new Error("500");
+    });
+    await screen.findByRole("alert");
+    expect((container.firstElementChild as HTMLElement).style.minHeight).toBe("400px");
+  });
+
+  it("keeps the embed across a new embed object, and sends a theme change instead of remounting", async () => {
+    const frame = <PaddleEmbedFrame page="billing" />;
+    const embed = (mode: "light" | "dark"): PaddleUBBEmbedOptions => ({
+      _baseUrl: "https://embed.example",
+      getCustomerAuthToken: okToken,
+      theme: { mode },
+    });
+    const client = fakeClient(async () => wallet());
+    const { rerender } = render(<PaddleUBBProvider client={client} embed={embed("light")}>{frame}</PaddleUBBProvider>);
+    await waitFor(() => expect(mount).toHaveBeenCalledOnce());
+    act(() => lastMount().onReady!());
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "paddle:theme", payload: { mode: "light" } }));
+
+    rerender(<PaddleUBBProvider client={client} embed={embed("light")}>{frame}</PaddleUBBProvider>);
+    rerender(<PaddleUBBProvider client={client} embed={embed("dark")}>{frame}</PaddleUBBProvider>);
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "paddle:theme", payload: { mode: "dark" } }));
+    expect(mount).toHaveBeenCalledOnce();
+    expect(destroy).not.toHaveBeenCalled();
   });
 
   it("removes the embed on unmount", async () => {

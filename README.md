@@ -17,7 +17,6 @@ Wrap your app in `PaddleUBBProvider`, then put `PaddleWallet` around anything th
 ```tsx
 import { PaddleUBBProvider, PaddleWallet, usePaddleUBB, useWallet } from "@paddle/usage-billing-react";
 
-// Module scope, so the provider gets the same object on every render.
 const embed = {
   environment: "sandbox",
   // Your backend creates the token with the Paddle API and returns { customerAuthToken, expiresIn }.

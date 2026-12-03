@@ -9,6 +9,7 @@ import {
   type ErrorPayload,
 } from "@paddle/usage-billing-js";
 import type { EmbedSettings } from "./context.tsx";
+import { sendTheme } from "./send-theme.ts";
 import { tokenError } from "./token-error.ts";
 
 export interface EmbedDialogProps {
@@ -27,41 +28,49 @@ export interface EmbedDialogProps {
 
 /** React lifecycle around the core package's `openEmbedDialog`; renders nothing itself. */
 export function EmbedDialog({ settings, view, getAuth, onClose, onUpdated, onLoading, onReady, onError }: EmbedDialogProps) {
-  // Refs, so new callback identities don't reopen the dialog.
-  const handlers = useRef({ getAuth, onClose, onUpdated, onLoading, onReady, onError });
+  const { environment, _baseUrl, readyTimeoutMs, theme } = settings;
+  // Refs, so new callback identities or a theme change don't reopen the dialog.
+  const latest = useRef({ getAuth, onClose, onUpdated, onLoading, onReady, onError, theme });
   useEffect(() => {
-    handlers.current = { getAuth, onClose, onUpdated, onLoading, onReady, onError };
+    latest.current = { getAuth, onClose, onUpdated, onLoading, onReady, onError, theme };
   });
+  const readyDialog = useRef<EmbedDialogInstance | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
     let dialog: EmbedDialogInstance | undefined;
-    handlers.current.getAuth().then(
+    latest.current.getAuth().then(
       (auth) => {
         if (cancelled) return;
-        handlers.current.onLoading?.();
+        latest.current.onLoading?.();
         dialog = openEmbedDialog({
-          environment: settings.environment,
-          _baseUrl: settings._baseUrl,
-          theme: settings.theme,
-          readyTimeoutMs: settings.readyTimeoutMs,
+          environment,
+          _baseUrl,
+          readyTimeoutMs,
           view,
           ...auth,
-          onClose: () => handlers.current.onClose(),
-          onUpdated: () => handlers.current.onUpdated(),
-          onReady: () => handlers.current.onReady?.(),
-          onError: (error) => handlers.current.onError?.(error),
+          onClose: () => latest.current.onClose(),
+          onUpdated: () => latest.current.onUpdated(),
+          onReady: () => {
+            readyDialog.current = dialog;
+            sendTheme(dialog, latest.current.theme);
+            latest.current.onReady?.();
+          },
+          onError: (error) => latest.current.onError?.(error),
         });
       },
       (err: unknown) => {
-        if (!cancelled) handlers.current.onError?.(tokenError(err));
+        if (!cancelled) latest.current.onError?.(tokenError(err));
       },
     );
     return () => {
       cancelled = true;
+      readyDialog.current = undefined;
       dialog?.destroy();
     };
-  }, [settings, view]);
+  }, [environment, _baseUrl, readyTimeoutMs, view]);
+
+  useEffect(() => sendTheme(readyDialog.current, theme), [theme]);
 
   return null;
 }

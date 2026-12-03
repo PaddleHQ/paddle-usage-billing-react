@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createPaddleUBBClient,
   type EmbedAuth,
@@ -67,7 +67,7 @@ export interface PaddleUBBContextValue {
 export interface PaddleUBBProviderProps {
   /** Create once with `createPaddleUBBClient`; a new instance refetches everything. Reads `/api/paddle-ubb/wallet` by default. */
   client?: PaddleUBBClient;
-  /** Keep the object stable (module scope or `useMemo`). Without it, write actions are hidden. */
+  /** Without it, write actions are hidden. An inline object is fine: only changed values take effect. */
   embed?: PaddleUBBEmbedOptions;
   children: ReactNode;
 }
@@ -94,11 +94,30 @@ export function PaddleUBBProvider({ client = defaultClient, embed, children }: P
     error?: ErrorPayload;
   } | null>(null);
 
-  const embedSettings = useMemo((): EmbedSettings | null => {
-    if (!embed) return null;
-    const { environment, _baseUrl, theme, readyTimeoutMs, onError } = embed;
-    return { environment, _baseUrl, theme, readyTimeoutMs, onError };
-  }, [embed]);
+  // Callbacks go through a ref and settings are keyed on their values, so a new `embed` object
+  // with the same contents doesn't reopen the dialog or remount embeds.
+  const embedRef = useRef(embed);
+  useEffect(() => {
+    embedRef.current = embed;
+  });
+  const hasEmbed = Boolean(embed);
+  const environment = embed?.environment;
+  const baseUrl = embed?._baseUrl;
+  const readyTimeoutMs = embed?.readyTimeoutMs;
+  const themeMode = embed?.theme?.mode;
+  const forwardError = useCallback((error: ErrorPayload) => embedRef.current?.onError?.(error), []);
+  // Always built, and gated on `hasEmbed`: React's lint treats it as ref-derived (via `forwardError`),
+  // so render code mustn't branch on it directly.
+  const settings = useMemo(
+    (): EmbedSettings => ({
+      environment,
+      _baseUrl: baseUrl,
+      readyTimeoutMs,
+      theme: themeMode ? { mode: themeMode } : undefined,
+      onError: forwardError,
+    }),
+    [environment, baseUrl, readyTimeoutMs, themeMode, forwardError],
+  );
 
   const invalidate = useCallback(() => setRevision((r) => r + 1), []);
 
@@ -107,19 +126,20 @@ export function PaddleUBBProvider({ client = defaultClient, embed, children }: P
   const tokenCache = useRef<{ token?: CachedToken; pending?: Promise<CachedToken> }>({});
 
   const getEmbedAuth = useCallback(async (): Promise<EmbedAuth> => {
-    if (!embed) throw new Error("PaddleUBBProvider has no `embed` option");
+    const current = embedRef.current;
+    if (!current) throw new Error("PaddleUBBProvider has no `embed` option");
     const cache = tokenCache.current;
     const cached = cache.token;
     if (cached && cached.deadline - Date.now() > TOKEN_REFRESH_MARGIN_MS) {
       return { customerAuthToken: cached.customerAuthToken };
     }
     // Overlapping opens share one request.
-    cache.pending ??= embed
+    cache.pending ??= current
       .getCustomerAuthToken()
       .then(({ customerAuthToken, expiresIn }) => (cache.token = { customerAuthToken, deadline: Date.now() + expiresIn * 1000 }))
       .finally(() => (cache.pending = undefined));
     return { customerAuthToken: (await cache.pending).customerAuthToken };
-  }, [embed]);
+  }, []);
   const closeEmbed = useCallback(() => setDialog(null), []);
   const setDialogStatus = useCallback(
     (status: "loading" | "open") => setDialog((d) => (d ? { ...d, status } : d)),
@@ -129,22 +149,22 @@ export function PaddleUBBProvider({ client = defaultClient, embed, children }: P
   const onDialogReady = useCallback(() => setDialogStatus("open"), [setDialogStatus]);
   const onDialogError = useCallback(
     (error: ErrorPayload) => {
-      embed?.onError?.(error);
+      embedRef.current?.onError?.(error);
       // Once it's open, the embed shows its own error; before that, the attempt is over.
       setDialog((d) => (d && d.status !== "open" ? { view: d.view, status: "error", error } : d));
     },
-    [embed],
+    [],
   );
   const openEmbed = useCallback(
     (view: EmbedView = "billing") => {
-      if (!embed) {
+      if (!hasEmbed) {
         console.warn("[usage-based-billing] openEmbed called without an `embed` option on PaddleUBBProvider");
         return;
       }
       // Asking for the view that's already opening or open changes nothing; after an error it retries.
       setDialog((d) => (d?.view === view && d.status !== "error" ? d : { view, status: "authorizing" }));
     },
-    [embed],
+    [hasEmbed],
   );
 
   const value = useMemo(
@@ -152,23 +172,23 @@ export function PaddleUBBProvider({ client = defaultClient, embed, children }: P
       client,
       revision,
       invalidate,
-      embedEnabled: Boolean(embed),
-      embedSettings,
+      embedEnabled: hasEmbed,
+      embedSettings: hasEmbed ? settings : null,
       getEmbedAuth,
       openEmbed,
       embedStatus: dialog?.status ?? "closed",
       embedView: dialog?.view ?? null,
       embedError: dialog?.error ?? null,
     }),
-    [client, revision, invalidate, embed, embedSettings, getEmbedAuth, openEmbed, dialog],
+    [client, revision, invalidate, hasEmbed, settings, getEmbedAuth, openEmbed, dialog],
   );
 
   return (
     <PaddleUBBContext.Provider value={value}>
       {children}
-      {embedSettings && dialog && dialog.status !== "error" && (
+      {hasEmbed && dialog && dialog.status !== "error" && (
         <EmbedDialog
-          settings={embedSettings}
+          settings={settings}
           view={dialog.view}
           getAuth={getEmbedAuth}
           onClose={closeEmbed}
