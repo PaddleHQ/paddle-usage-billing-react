@@ -1,7 +1,7 @@
 {
   "name": "@paddle/usage-billing-react",
   "version": "0.1.0",
-  "description": "React bindings for Paddle usage-based billing: provider, wallet hooks and embed components",
+  "description": "React bindings for Paddle usage-based billing: provider and wallet hooks",
   "keywords": [
     "Paddle",
     "usage-based billing",
