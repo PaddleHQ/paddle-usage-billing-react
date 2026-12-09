@@ -9,16 +9,16 @@
     "UBB"
   ],
   "author": {
-		"name": "paddle.com",
-		"email": "developer-experience@paddle.com"
-	},
+    "name": "paddle.com",
+    "email": "developer-experience@paddle.com"
+  },
   "license": "Apache-2.0",
-  "homepage": "https://github.com/PaddleHQ-Playground/paddle-usage-billing-react#readme",
+  "homepage": "https://github.com/PaddleHQ/paddle-usage-billing-react#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/PaddleHQ-Playground/paddle-usage-billing-react.git"
+    "url": "git+https://github.com/PaddleHQ/paddle-usage-billing-react.git"
   },
-  "bugs": "https://github.com/PaddleHQ-Playground/paddle-usage-billing-react/issues",
+  "bugs": "https://github.com/PaddleHQ/paddle-usage-billing-react/issues",
   "type": "module",
   "packageManager": "pnpm@12.4.2",
   "engines": {
@@ -55,12 +55,13 @@
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "^31.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "^7",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.72.2",
     "vitest": "^5.1.0"
   },
