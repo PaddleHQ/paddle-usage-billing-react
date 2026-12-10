@@ -1,6 +1,6 @@
 # @paddle/usage-billing-react
 
-React bindings for Paddle usage-based billing, built on [`@paddle/usage-billing-js`](https://github.com/PaddleHQ-Playground/paddle-usage-billing-js#readme).
+React bindings for Paddle usage-based billing, built on [`@paddle/usage-billing-js`](https://github.com/PaddleHQ/paddle-usage-billing-js#readme).
 
 ## Install
 
@@ -44,7 +44,7 @@ function Balances() {
 }
 ```
 
-The wallet reads balances from your own wallet route (`/api/paddle-ubb/wallet` by default), never from Paddle directly. See [your wallet route](https://github.com/PaddleHQ-Playground/paddle-usage-billing-js#your-wallet-route) in the core package for what it returns.
+The wallet reads balances from your own wallet route (`/api/paddle-ubb/wallet` by default), never from Paddle directly. See [your wallet route](https://github.com/PaddleHQ/paddle-usage-billing-js#your-wallet-route) in the core package for what it returns.
 
 ## API
 
