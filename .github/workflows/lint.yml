@@ -46,7 +46,7 @@ jobs:
 
   pr-title:
     name: PR title
-    # Releases are cut from conventional commit messages, and squash merges use the PR title.
+    # Squash merges use the PR title as the commit message.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:

@@ -1,11 +1,12 @@
 name: Publish
 
+# Publishes when a merge to main carries a version that isn't on npm yet, so a release is a PR that bumps it.
 on:
+  # Off until @paddle/usage-billing-js is on npm, or this would publish against an unpublished dependency.
   # push:
   #   branches: [main]
   workflow_dispatch:
 
-# release-please writes with the app token, so GITHUB_TOKEN stays read-only.
 permissions:
   contents: read
 
@@ -14,42 +15,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release-please:
-    name: Release PR
-    runs-on: ubuntu-latest
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-    steps:
-      - name: Harden the runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          use-policy-store: true
-          api-key: ${{ secrets.STEPSECURITY_POLICY_STORE_API_KEY }}
-
-      # An app token, so the release PR triggers the lint and test workflows (GITHUB_TOKEN's PRs don't).
-      - name: Get a GitHub App token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        id: app-token
-        with:
-          app-id: '3115433'
-          private-key: ${{ secrets.FRONTEND_PUBLISH_KEY }}
-
-      # Keeps a release PR open with the next version and changelog; merging it creates the release.
-      - name: Update the release PR
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
-        id: release
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          manifest-file: .release-please-manifest.json
-          config-file: release-please-config.json
-
   publish:
     name: Publish to npm
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
+    # Waits for approval if the environment has required reviewers. npm's trusted publisher names it too.
+    environment: release
     permissions:
-      contents: read
+      # For the GitHub release.
+      contents: write
       # npm trusted publishing: no npm token, and the package gets provenance.
       id-token: write
     steps:
@@ -61,20 +34,52 @@ jobs:
 
       - name: Check out git repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check whether this version is already on npm
+        id: version
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm, skipping"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup
+        if: steps.version.outputs.publish == 'true'
         uses: ./.github/actions/setup
         with:
           usage-billing-js-token: ${{ github.token }}
 
       - name: Lint
+        if: steps.version.outputs.publish == 'true'
         run: pnpm lint
 
+      - name: Typecheck
+        if: steps.version.outputs.publish == 'true'
+        run: pnpm typecheck
+
       - name: Test
+        if: steps.version.outputs.publish == 'true'
         run: pnpm test
 
       - name: Build
+        if: steps.version.outputs.publish == 'true'
         run: pnpm build
 
+      # npm, not pnpm, since npm's trusted publishing (11.5.1 and later) is the documented path.
       - name: Publish
-        run: pnpm publish --no-git-checks
+        if: steps.version.outputs.publish == 'true'
+        run: npm publish
+
+      - name: Create the GitHub release
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes

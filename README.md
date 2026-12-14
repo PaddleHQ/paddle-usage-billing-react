@@ -81,9 +81,9 @@ Tests sit next to the code as `src/*.test.tsx`, with shared helpers in `test/`, 
 | --- | --- | --- |
 | Lint | Pull requests and pushes to `main` | Lint, typecheck and build. On pull requests, also checks the title is a [conventional commit](https://www.conventionalcommits.org/), since squash merges use it as the commit message. |
 | Test | Pull requests and pushes to `main` | `pnpm test` |
-| Publish | Manual dispatch for now; pushes to `main` once the first release is out | [release-please](https://github.com/googleapis/release-please) keeps a release PR open with the next version and changelog. Merging it tags the release, then the package is linted, tested, built and published to npm with trusted publishing. |
+| Publish | Manual dispatch for now; pushes to `main` once `@paddle/usage-billing-js` is on npm | If the version in `package.json` isn't on npm yet, lints, typechecks, tests and builds the package, publishes it with npm trusted publishing, and creates the GitHub release. It runs in the `release` environment, so it can wait for approval. |
 
-`feat:` bumps the minor version, `fix:` the patch, and `feat!:` or a `BREAKING CHANGE` footer the minor while the version is `0.x`.
+To cut a release, see [Releasing](CONTRIBUTING.md#releasing).
 
 ## Contributing and security
 
