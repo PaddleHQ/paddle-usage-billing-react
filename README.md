@@ -28,9 +28,16 @@ export function App() {
 }
 
 function Balances() {
-  const { balances, status } = useWallet();
+  const { balances, status, error, refresh } = useWallet();
 
   if (status === "loading") return <p>Loading…</p>;
+  if (status === "error" && !balances.length) {
+    return (
+      <p>
+        Couldn't load balances: {error?.message} <button onClick={refresh}>Try again</button>
+      </p>
+    );
+  }
 
   return (
     <ul>
@@ -74,7 +81,7 @@ Tests sit next to the code as `src/*.test.tsx`, with shared helpers in `test/`, 
 | --- | --- | --- |
 | Lint | Pull requests and pushes to `main` | Lint, typecheck and build. On pull requests, also checks the title is a [conventional commit](https://www.conventionalcommits.org/), since squash merges use it as the commit message. |
 | Test | Pull requests and pushes to `main` | `pnpm test` |
-| Publish | Pushes to `main` | [release-please](https://github.com/googleapis/release-please) keeps a release PR open with the next version and changelog. Merging it tags the release, then the package is linted, tested, built and published to npm with trusted publishing. |
+| Publish | Manual dispatch for now; pushes to `main` once the first release is out | [release-please](https://github.com/googleapis/release-please) keeps a release PR open with the next version and changelog. Merging it tags the release, then the package is linted, tested, built and published to npm with trusted publishing. |
 
 `feat:` bumps the minor version, `fix:` the patch, and `feat!:` or a `BREAKING CHANGE` footer the minor while the version is `0.x`.
 

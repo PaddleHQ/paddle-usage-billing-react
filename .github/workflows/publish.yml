@@ -5,9 +5,9 @@ on:
   #   branches: [main]
   workflow_dispatch:
 
+# release-please writes with the app token, so GITHUB_TOKEN stays read-only.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: publish

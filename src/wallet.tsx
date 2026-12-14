@@ -66,11 +66,14 @@ export function PaddleWallet({
     [balances, thresholdsKey],
   );
   const candidate = notificationOverride !== undefined ? notificationOverride : derived;
-  const [dismissedIds, setDismissedIds] = useState<readonly string[]>([]);
-  const notification = candidate && !dismissedIds.includes(candidate.id) ? candidate : null;
+  const candidateId = candidate?.id ?? null;
+  const [dismissedId, setDismissedId] = useState<string | null>(null);
+  // Forget a dismissal once its notification goes away, so next period's crossing of the same threshold shows again.
+  if (dismissedId !== null && dismissedId !== candidateId) setDismissedId(null);
+  const notification = candidate && candidate.id !== dismissedId ? candidate : null;
   const notificationId = notification?.id;
   const dismissNotification = useCallback(() => {
-    if (notificationId) setDismissedIds((ids) => [...ids, notificationId]);
+    if (notificationId) setDismissedId(notificationId);
   }, [notificationId]);
 
   const value = useMemo(
@@ -108,6 +111,6 @@ export function withPaddleWallet<P extends WithPaddleWalletProps>(Component: Com
     const wallet = useWallet();
     return <Component {...({ ...props, wallet } as P)} />;
   }
-  WithPaddleWallet.displayName = `withPaddleWallet(${Component.displayName ?? Component.name ?? "Component"})`;
+  WithPaddleWallet.displayName = `withPaddleWallet(${Component.displayName || Component.name || "Component"})`;
   return WithPaddleWallet;
 }

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { PaddleUBBProvider, usePaddleUBB } from "./context.tsx";
 import { balance, fakeClient, wallet } from "../test/utils.tsx";
-import { PaddleWallet, useUsageBalance, useWallet } from "./wallet.tsx";
+import { PaddleWallet, useUsageBalance, useWallet, withPaddleWallet, type WithPaddleWalletProps } from "./wallet.tsx";
 
 type Seen = { wallet: ReturnType<typeof useWallet>; ubb: ReturnType<typeof usePaddleUBB> };
 // What the last render saw, recorded after it commits, so tests can call refresh and friends.
@@ -36,11 +36,34 @@ function renderWallet(getWallet: () => Promise<Wallet>, props: Partial<Parameter
 }
 
 describe("PaddleWallet", () => {
-  it("loads the balances once and shares them", async () => {
+  it("loads the balances", async () => {
     const client = renderWallet(async () => wallet(balance("a", 25, 75)));
     expect(screen.getByText(/^loading 0/)).toBeTruthy();
     await waitFor(() => expect(screen.getByText("success 1 25 no-notification")).toBeTruthy());
     expect(client.getWallet).toHaveBeenCalledOnce();
+  });
+
+  it("fetches once for every consumer underneath", async () => {
+    const client = fakeClient(async () => wallet(balance("a", 25, 75)));
+    function Remaining() {
+      return <span>remaining {useUsageBalance("ubu_a")?.balance.remaining.total ?? "-"}</span>;
+    }
+    render(
+      <PaddleUBBProvider client={client}>
+        <PaddleWallet>
+          <Probe />
+          <Remaining />
+        </PaddleWallet>
+      </PaddleUBBProvider>,
+    );
+    await waitFor(() => expect(screen.getByText("remaining 75")).toBeTruthy());
+    expect(screen.getByText("success 1 25 no-notification")).toBeTruthy();
+    expect(client.getWallet).toHaveBeenCalledOnce();
+  });
+
+  it("has no balance for an unknown unit", async () => {
+    renderWallet(async () => wallet(balance("b", 25, 75)));
+    await waitFor(() => expect(screen.getByText("success 1 - no-notification")).toBeTruthy());
   });
 
   it("reports a failed load", async () => {
@@ -74,6 +97,26 @@ describe("PaddleWallet", () => {
     expect(screen.getByText("success 1 96 no-notification")).toBeTruthy();
   });
 
+  it("shows a dismissed threshold again once usage drops below it", async () => {
+    let used = 85;
+    renderWallet(async () => wallet(balance("a", used, 100 - used)));
+    await waitFor(() => expect(screen.getByText("success 1 85 a:80")).toBeTruthy());
+    act(() => latest.wallet.dismissNotification());
+    expect(screen.getByText("success 1 85 no-notification")).toBeTruthy();
+
+    used = 5;
+    act(() => latest.wallet.refresh());
+    await waitFor(() => expect(screen.getByText("success 1 5 no-notification")).toBeTruthy());
+    used = 85;
+    act(() => latest.wallet.refresh());
+    await waitFor(() => expect(screen.getByText("success 1 85 a:80")).toBeTruthy());
+  });
+
+  it("raises notifications at custom thresholds", async () => {
+    renderWallet(async () => wallet(balance("a", 50, 50)), { notificationThresholds: [50] });
+    await waitFor(() => expect(screen.getByText("success 1 50 a:50")).toBeTruthy());
+  });
+
   it("shows a notification passed in, such as one from a webhook", async () => {
     const fromWebhook = {
       id: "webhook",
@@ -93,6 +136,30 @@ describe("PaddleWallet", () => {
   it("turns notifications off with null", async () => {
     renderWallet(async () => wallet(balance("a", 96, 4)), { notification: null });
     await waitFor(() => expect(screen.getByText("success 1 96 no-notification")).toBeTruthy());
+  });
+
+  it("injects the wallet with withPaddleWallet", async () => {
+    function Card({ wallet, label }: WithPaddleWalletProps & { label: string }) {
+      return (
+        <span>
+          {label} {wallet.status}
+        </span>
+      );
+    }
+    const Connected = withPaddleWallet(Card);
+    expect(Connected.displayName).toBe("withPaddleWallet(Card)");
+    render(
+      <PaddleUBBProvider client={fakeClient(async () => wallet())}>
+        <PaddleWallet>
+          <Connected label="credits" />
+        </PaddleWallet>
+      </PaddleUBBProvider>,
+    );
+    await waitFor(() => expect(screen.getByText("credits success")).toBeTruthy());
+  });
+
+  it("names an anonymous component in withPaddleWallet", () => {
+    expect(withPaddleWallet(() => null).displayName).toBe("withPaddleWallet(Component)");
   });
 
   it("needs a PaddleWallet around useWallet", () => {
