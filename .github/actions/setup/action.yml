@@ -2,7 +2,7 @@ name: Setup
 description: Sets up pnpm and Node.js, builds @paddle/usage-billing-js next to this repo, then installs dependencies
 inputs:
   usage-billing-js-token:
-    description: A token that can read PaddleHQ/paddle-usage-billing-js. github.token is enough if that repo is public.
+    description: A token that can read PaddleHQ/paddle-usage-billing-js. github.token is enough once that repo is public.
     required: true
 runs:
   using: composite
