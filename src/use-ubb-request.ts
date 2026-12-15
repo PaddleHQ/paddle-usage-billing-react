@@ -43,14 +43,14 @@ export function useUBBRequest<T>(
   const [settled, setSettled] = useState<Settled<T> | null>(() =>
     key !== null && initialData !== undefined ? { key, client, version, data: initialData } : null,
   );
-  const skipFirstFetch = useRef(settled !== null);
+  // Matched rather than a one-shot flag, so StrictMode's second effect run doesn't fetch either.
+  const initial = useRef(settled);
 
   useEffect(() => {
     if (key === null) return;
-    if (skipFirstFetch.current) {
-      skipFirstFetch.current = false;
-      return;
-    }
+    const init = initial.current;
+    if (init && init.key === key && init.client === client && init.version === version) return;
+    initial.current = null;
     const ctrl = new AbortController();
     fetcherRef.current(client, ctrl.signal).then(
       (data) => {
