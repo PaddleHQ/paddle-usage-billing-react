@@ -3,6 +3,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     labels:
+      - norelease
       - dependencies
       - javascript
     schedule:
@@ -23,6 +24,7 @@ updates:
       - /
       - /.github/actions/*
     labels:
+      - norelease
       - dependencies
       - github-actions
     schedule:

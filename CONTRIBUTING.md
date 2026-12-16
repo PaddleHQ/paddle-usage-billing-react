@@ -14,4 +14,6 @@ Pull request titles must be [conventional commits](https://www.conventionalcommi
 
 ## Releasing
 
-Open a pull request titled `chore: release vX.Y.Z` that bumps `version` in `package.json` and adds the release to [CHANGELOG.md](CHANGELOG.md). While the version is `0.x`, breaking changes bump the minor version. Once it's merged, the Publish workflow sees a version that isn't on npm yet, publishes it, and creates the GitHub release.
+Every pull request needs exactly one of these labels: `norelease`, `release:patch`, `release:minor` or `release:major`. The Label Checker workflow fails without one.
+
+To release, open a pull request that bumps `version` in `package.json` to the next version for its label, adds the release to [CHANGELOG.md](CHANGELOG.md), and has the matching `release:*` label. The Label Checker fails if the version doesn't match the label. While the version is `0.x`, breaking changes bump the minor version. Once it's merged, Release on Push tags it and creates the GitHub release, and Publish to latest Tag publishes it to npm.
