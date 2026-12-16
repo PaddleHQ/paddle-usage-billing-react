@@ -81,7 +81,9 @@ Tests sit next to the code as `src/*.test.tsx`, with shared helpers in `test/`, 
 | --- | --- | --- |
 | Lint | Pull requests and pushes to `main` | Lint, typecheck and build. On pull requests, also checks the title is a [conventional commit](https://www.conventionalcommits.org/), since squash merges use it as the commit message. |
 | Test | Pull requests and pushes to `main` | `pnpm test` |
-| Publish | Manual dispatch for now; pushes to `main` once `@paddle/usage-billing-js` is on npm | If the version in `package.json` isn't on npm yet, lints, typechecks, tests and builds the package, publishes it with npm trusted publishing, and creates the GitHub release. It runs in the `release` environment, so it can wait for approval. |
+| Label Checker | Pull requests | Checks the pull request has exactly one of `norelease`, `release:patch`, `release:minor` or `release:major`, and that a `release:*` label matches the version in `package.json`. |
+| Release on Push | Manual dispatch for now; pushes to `main` once `@paddle/usage-billing-js` is on npm | Tags the release and creates the GitHub release from the merged pull request's `release:*` label. |
+| Publish to latest Tag | Manual dispatch for now; pushes to `main` once `@paddle/usage-billing-js` is on npm | If the version in `package.json` isn't on npm yet, lints, typechecks, tests and builds the package, then publishes it with npm trusted publishing. It runs in the `release` environment, so it can wait for approval. |
 
 To cut a release, see [Releasing](CONTRIBUTING.md#releasing).
 

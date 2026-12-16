@@ -1,8 +1,8 @@
-name: Publish
+name: Publish to latest Tag
 
-# Publishes when a merge to main carries a version that isn't on npm yet, so a release is a PR that bumps it.
 on:
   # Off until @paddle/usage-billing-js is on npm, or this would publish against an unpublished dependency.
+  # Turn on together with Release on Push.
   # push:
   #   branches: [main]
   workflow_dispatch:
@@ -15,14 +15,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Publish to npm
+  run-publish:
+    name: Run publish
     runs-on: ubuntu-latest
     # Waits for approval if the environment has required reviewers. npm's trusted publisher names it too.
     environment: release
     permissions:
-      # For the GitHub release.
-      contents: write
+      contents: read
       # npm trusted publishing: no npm token, and the package gets provenance.
       id-token: write
     steps:
@@ -37,49 +36,32 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check whether this version is already on npm
-        id: version
-        run: |
-          name=$(node -p "require('./package.json').name")
-          version=$(node -p "require('./package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if npm view "$name@$version" version >/dev/null 2>&1; then
-            echo "$name@$version is already on npm, skipping"
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Setup
-        if: steps.version.outputs.publish == 'true'
         uses: ./.github/actions/setup
         with:
           usage-billing-js-token: ${{ github.token }}
 
       - name: Lint
-        if: steps.version.outputs.publish == 'true'
         run: pnpm lint
 
       - name: Typecheck
-        if: steps.version.outputs.publish == 'true'
         run: pnpm typecheck
 
       - name: Test
-        if: steps.version.outputs.publish == 'true'
         run: pnpm test
 
       - name: Build
-        if: steps.version.outputs.publish == 'true'
         run: pnpm build
 
       # npm, not pnpm, since npm's trusted publishing (11.5.1 and later) is the documented path.
-      - name: Publish
-        if: steps.version.outputs.publish == 'true'
-        run: npm publish
+      - name: Check version and publish
+        run: |
+          PACKAGE_NAME=$(node -p "require('./package.json').name")
+          CURRENT_VERSION=$(node -p "require('./package.json').version")
 
-      - name: Create the GitHub release
-        if: steps.version.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+          if npm view "${PACKAGE_NAME}@${CURRENT_VERSION}" version &>/dev/null; then
+            echo "Version $CURRENT_VERSION already published, skipping"
+            exit 0
+          fi
+
+          npm publish

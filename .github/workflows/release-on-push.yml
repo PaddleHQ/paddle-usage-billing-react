@@ -1,0 +1,28 @@
+name: Release on Push
+
+on:
+  # Off until @paddle/usage-billing-js is on npm. Turn on together with Publish to latest Tag.
+  # push:
+  #   branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release_on_push:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          use-policy-store: true
+          api-key: ${{ secrets.STEPSECURITY_POLICY_STORE_API_KEY }}
+
+      # Tags and releases from the PR's release:* label; norelease or no label does nothing.
+      - uses: rymndhng/release-on-push-action@aebba2bbce07a9474bf95e8710e5ee8a9e922fe2 # v0.28.0
+        with:
+          bump_version_scheme: norelease
+          use_github_release_notes: true
