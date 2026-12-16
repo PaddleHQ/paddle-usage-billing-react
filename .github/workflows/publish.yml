@@ -3,8 +3,8 @@ name: Publish to latest Tag
 on:
   # Off until @paddle/usage-billing-js is on npm, or this would publish against an unpublished dependency.
   # Turn on together with Release on Push.
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

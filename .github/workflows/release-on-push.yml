@@ -2,8 +2,8 @@ name: Release on Push
 
 on:
   # Off until @paddle/usage-billing-js is on npm. Turn on together with Publish to latest Tag.
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
