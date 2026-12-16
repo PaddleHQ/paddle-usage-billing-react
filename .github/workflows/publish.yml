@@ -3,8 +3,8 @@ name: Publish
 # Publishes when a merge to main carries a version that isn't on npm yet, so a release is a PR that bumps it.
 on:
   # Off until @paddle/usage-billing-js is on npm, or this would publish against an unpublished dependency.
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
